@@ -3,13 +3,13 @@
 /**
   * @brief  串口1的初始化函数         
   * @note   使用USART1串口（PA9->USART1_RX，PA10->USART1_TX），波特率设置为115200。
-  * @param  *usartId  选择串口号
+  * @param  *usart_id  选择串口号
   * @param  baudrate 要设置的波特率
   * @retval None
   */
-void usartInit(USART_TypeDef *usartId, uint32_t baudrate)
+void usart_init(USART_TypeDef *usart_id, uint32_t baudrate)
 {
-    if (usartId == USART1)
+    if (usart_id == USART1)
     {
         RCC_APB2PeriphClockCmd(USART1_GPIO_CLOCK, ENABLE);
 
@@ -44,7 +44,7 @@ void usartInit(USART_TypeDef *usartId, uint32_t baudrate)
         NVIC_Init(&NVIC_InitStructure);                                                             // 指向NVIC_InitStructure的地址
 
         USART_Cmd(USART1, ENABLE);
-    } else if (usartId == USART2)
+    } else if (usart_id == USART2)
     {
         RCC_APB2PeriphClockCmd(USART2_GPIO_CLOCK, ENABLE);
         GPIO_InitTypeDef GPIO_InitStructure;
@@ -78,7 +78,7 @@ void usartInit(USART_TypeDef *usartId, uint32_t baudrate)
         NVIC_Init(&NVIC_InitStructure);                                                             // 指向NVIC_InitStructure的地址
 
         USART_Cmd(USART2, ENABLE);
-    } else if (usartId == USART3)
+    } else if (usart_id == USART3)
     {
         RCC_APB2PeriphClockCmd(USART3_GPIO_CLOCK, ENABLE);
 
@@ -118,98 +118,69 @@ void usartInit(USART_TypeDef *usartId, uint32_t baudrate)
 /**
   * @brief  串口发送单个字节函数
   * @note   调用这个函数，就可以从TX引脚发送一个字节数据。
-  * @param  *usartId 选择串口号
+  * @param  *usart_id 选择串口号
   * @param  byte    要发送的字节
   * @retval None
   */
-void usartSendByte(USART_TypeDef *usartId, uint8_t byte)
+void usart_send_byte(USART_TypeDef *usart_id, uint8_t byte)
 {
-    USART_SendData(usartId, byte);                                                                  // 调用这个函数，Byte就写入TDR寄存器了
+    USART_SendData(usart_id, byte);                                                                  // 调用这个函数，Byte就写入TDR寄存器了
                                                                                                     // 写完之后还需要等待一下，等TDR的数据转移到移位寄存器就可以了，如果数据还在TDR寄存器中，再写入数据就会产生数据覆盖，所以在发送之后还需要等待一下标志位
-    while(USART_GetFlagStatus(usartId, USART_FLAG_TXE) == RESET);                                   // 发送数据寄存器空标志位，等待TXE置1，所以需要套一个while循环 TXE:发送数据寄存器空，发送完标志位自动置0，不用手动复位。
+    while(USART_GetFlagStatus(usart_id, USART_FLAG_TXE) == RESET);                                   // 发送数据寄存器空标志位，等待TXE置1，所以需要套一个while循环 TXE:发送数据寄存器空，发送完标志位自动置0，不用手动复位。
 }
 
 /**
   * @brief  串口发送数组函数
   * @note   一般用于16进制模式下。uint8_t的指针类型，指向待发送数组的首地址,由于数组无法判断是否结束，所以需要再传递一个Length进来。
-  * @param  *usartId 选择串口号
+  * @param  *usart_id 选择串口号
   * @param  *array 要发送的十六进制数字
   * @param  length  发送长度
   * @retval None
   */
-void usartSendArray(USART_TypeDef *usartId, uint8_t *array, uint16_t length)
+void usart_send_array(USART_TypeDef *usart_id, uint8_t *array, uint16_t length)
 {
     for(uint16_t i = 0; i < length; i ++)                                                           // for循环执行Length次，可以对Array数据进行遍历，实际定义数组不要超出uint16_t的范围即可
     {
-        usartSendByte(usartId, array[i]);                                                           // 依次取出数组Array的每一项
-        while(USART_GetFlagStatus(usartId, USART_FLAG_TXE) == RESET);
+        usart_send_byte(usart_id, array[i]);                                                           // 依次取出数组Array的每一项
+        while(USART_GetFlagStatus(usart_id, USART_FLAG_TXE) == RESET);
     } 
 }
 
 /**
   * @brief  串口发送字符串函数
   * @note   将字符串封装成指针数组的形式，定义数组长度直到检测到字符串的末尾结束，并将字符串根据长度拆成单个字符发送。
-  * @param  *usartId 选择串口号
+  * @param  *usart_id 选择串口号
   * @param  *string 要发送的数据
   * @retval None
   */
-void usartSendString(USART_TypeDef *usartId, uint8_t *string)                                       // 给uint8_t *也可以，由于字符串自带一个标志位，所以就不需要再传递长度参数了
+void usart_send_string(USART_TypeDef *usart_id, char *string)                                       // 给uint8_t *也可以，由于字符串自带一个标志位，所以就不需要再传递长度参数了
 {
     if (string == NULL)
     {
         return;
     }
-    // while (*string != '\0')
-    // {
-    //     usartSendByte(usartId, *string);
-    //     string++;
-    // }
-    for (uint8_t i = 0; string[i] != '\0'; i++)
+    while (*string != '\0')
     {
-        usartSendByte(usartId, string[i]);
+        usart_send_byte(usart_id, *string++);
     }
 }
 
 /**
-  * @brief  串口打印函数
-  * @note   将字符串封装成指针数组的形式，定义数组长度直到检测到字符串的末尾结束，并将字符串根据长度拆成带个字符发送。
-  * @param  *usartId 选择串口号
-  * @param  *format   字符串
-  * @param  ...       可变参数列表
-  * @retval None
-  */
-void usartPrintf(USART_TypeDef *usartId, char *format, ...)
+ * @brief 串口重定向printf函数
+ * @note  将printf函数重定向到串口1，使用USART3发送数据。
+ * @param ch 要输出的字符
+ * @param stream 文件流
+ * @return 返回输出的字符
+ */
+int fputc(int ch, FILE *stream)
 {
-    char buffer[512] = {0};                                                                         // 定义一个缓冲区，存放格式化后的字符串
-    va_list arg;                                                                                    // arg是定义一个参数列表变量
-    va_start(arg, format);                                                                          // 从format位置开始接收参数表，放在arg里面
-    vsnprintf(buffer, sizeof(buffer), format, arg);                                                 // 封装格式要用vsprintf，因为sprintf只能接收直接写的参数；打印字符串格式是format，参数表是arg，
-    va_end(arg);                                                                                    // 释放参数表
-    char *p = buffer;
-    if (usartId == USART1)
+    (void)stream;
+    /* 等待发送数据寄存器为空 */
+    while (USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET)
     {
-        while (*p)
-        {
-            while(USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET);                            // 等待发送缓冲区为空
-            USART_SendData(USART1, *p++);
-        }
-    } 
-    else if (usartId == USART2)
-    {
-        while (*p)
-        {
-            while(USART_GetFlagStatus(USART2, USART_FLAG_TXE) == RESET);
-            USART_SendData(USART2, *p++);
-        }
-    } 
-    else if (usartId == USART3)
-    {
-        while (*p)
-        {
-            while(USART_GetFlagStatus(USART3, USART_FLAG_TXE) == RESET);
-            USART_SendData(USART3, *p++);
-        }
     }
+    USART_SendData(USART1, (uint8_t)ch);
+    return ch;
 }
 
 /**
@@ -223,9 +194,9 @@ void USART1_IRQHandler(void)
 #if ENABLE_FREERTOS_API_QUEUE_USART1_IRQ
     if (USART_GetITStatus(USART1, USART_IT_RXNE) == SET)
     {
-        uint8_t rxData = (uint8_t)USART_ReceiveData(USART1);
+        uint8_t rx_data = (uint8_t)USART_ReceiveData(USART1);
         BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-        xQueueSendFromISR(xQueueUsart1IrqHdlr, &rxData, &xHigherPriorityTaskWoken);
+        xQueueSendFromISR(xQueueUsart1IrqHdlr, &rx_data, &xHigherPriorityTaskWoken);
         /* 问题根源：请求上下文切换 */ 
         portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
         USART_ClearITPendingBit(USART1, USART_IT_RXNE);

@@ -15,9 +15,9 @@
 #define LED_PC13_GPIO_PIN                            GPIO_Pin_13
 
 /* 变量声明 */
-void pc13LedInit(void);
-void pc13LedOn(void);
-void pc13LedOff(void);
+void pc13_led_init(void);
+void pc13_led_on(void);
+void pc13_led_off(void);
 void pc13LedTurn(void);
 
 #endif

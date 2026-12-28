@@ -341,7 +341,7 @@
               <MiscControls>--no-multibyte-chars</MiscControls>
               <Define>USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>.\SystemFiles;.\Libraries\inc;.\User;.\BSP;.\Drivers;.\FreeRTOS\inc;.\FreeRTOS\portable\RVDS\ARM_CM3;.\FreeRTOS\config;.\Application\NetFIFO;.\Application\App_MQTT;.\Application\App_CircularBuffer;.\Application\App_LinearBuffer;.\Application\App_CircularBuffer</IncludePath>
+              <IncludePath>.\SystemFiles;.\Libraries\inc;.\User;.\BSP;.\Drivers;.\FreeRTOS\inc;.\FreeRTOS\portable\RVDS\ARM_CM3;.\FreeRTOS\config;.\Application\NetFIFO;.\Application\App_MQTT;.\Application\App_CircularBuffer;.\Application\App_LinearBuffer;.\Application\App_CircularBuffer;.\Application\App_cJSON</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -691,14 +691,24 @@
               <FilePath>.\BSP\BSP_Delay.h</FilePath>
             </File>
             <File>
-              <FileName>BSP_GPIO.c</FileName>
+              <FileName>BSP_GPIO_ESP8266.c</FileName>
               <FileType>1</FileType>
-              <FilePath>.\BSP\BSP_GPIO.c</FilePath>
+              <FilePath>.\BSP\BSP_GPIO_ESP8266.c</FilePath>
             </File>
             <File>
-              <FileName>BSP_GPIO.h</FileName>
+              <FileName>BSP_GPIO_ESP8266.h</FileName>
               <FileType>5</FileType>
-              <FilePath>.\BSP\BSP_GPIO.h</FilePath>
+              <FilePath>.\BSP\BSP_GPIO_ESP8266.h</FilePath>
+            </File>
+            <File>
+              <FileName>BSP_GPIO_LoRa.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\BSP\BSP_GPIO_LoRa.c</FilePath>
+            </File>
+            <File>
+              <FileName>BSP_GPIO_LoRa.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\BSP\BSP_GPIO_LoRa.h</FilePath>
             </File>
             <File>
               <FileName>BSP_LED.c</FileName>
@@ -954,6 +964,31 @@
               <FileName>App_CircularBuffer.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\Application\App_CircularBuffer\App_CircularBuffer.h</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Application/App_cJSON</GroupName>
+          <Files>
+            <File>
+              <FileName>cJSON.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Application\App_cJSON\cJSON.c</FilePath>
+            </File>
+            <File>
+              <FileName>cJSON.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Application\App_cJSON\cJSON.h</FilePath>
+            </File>
+            <File>
+              <FileName>cJSON_malloc_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Application\App_cJSON\cJSON_malloc_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>cJSON_malloc_port.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Application\App_cJSON\cJSON_malloc_port.h</FilePath>
             </File>
           </Files>
         </Group>

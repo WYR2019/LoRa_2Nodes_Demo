@@ -3,15 +3,14 @@
 
 #include <stdbool.h>
 #include "BSP_Delay.h"
-#include "BSP_GPIO.h"
+#include "BSP_GPIO_LoRa.h"
 #include "BSP_USART.h"
 #include "App_CircularBuffer.h"
 #include "LoRa_cfg.h"
 
 /* LoRa的静态设置 */
-#define loRaIrqHandler(void)                                USART3_IRQHandler(void)
-#define loRaDataTransmit(format, ...)                       usartPrintf(USART3, format, ##__VA_ARGS__)
-#define loRaHexNumTransmit(array, length)                   usartSendArray(USART3, array, length)
+#define loRa_irq_handler(void)                              USART3_IRQHandler(void)
+#define lora_hex_num_transmit(array, length)                usart_send_array(USART3, array, length)
 #define LORA_MD0_SETHIGHLVL()                               GPIO_SetBits(LORA_MD0_PORT, LORA_MD0_PIN)
 #define LORA_MD0_SETLOWLVL()                                GPIO_ResetBits(LORA_MD0_PORT, LORA_MD0_PIN)
 
@@ -19,28 +18,28 @@ typedef struct
 {
     struct
     {
-        bool Node1OnlineState : 1;
-        bool Node2OnlineState : 1;
-        bool GateOnlineState : 1;
-    } NodeOnlineState_t;
+        bool node1_online_state : 1;
+        bool node2_online_state : 1;
+        bool gate_online_state : 1;
+    } node_online_state_t;
     struct
     {
         uint8_t temperature;
         uint8_t humidity;
-    } SensorData_t;
+    } sensor_packet_t;
     struct
     {
-        uint8_t lightStatus;
-        uint8_t fanStatus;
-        uint8_t humidifierStatus;
-        uint8_t tempLow;
-        uint8_t tempMax;
-        uint8_t humiMin;
+        uint8_t light_status;
+        uint8_t fan_status;
+        uint8_t humidifier_status;
+        uint8_t temp_low;
+        uint8_t temp_max;
+        uint8_t humi_min;
         uint8_t humiMax;
-    } ExecutorData_t;
-} LoRaRecvData_t;
+    } executor_packet_t;
+} lora_recv_packets_t;
 
-//void loRaHeaderFrameSend(uint8_t ucNodeId);
-//void receiveFromNodes(LoRaRecvData_t *loRaRecvData);
+void lora_packet_header_send(uint8_t node_id);
+void receive_nodes_packets(lora_recv_packets_t *lora_recv_data);
 
 #endif

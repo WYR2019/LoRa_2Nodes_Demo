@@ -8,7 +8,7 @@
 
 发送方json定义：
 {
-  "id": "LoRaEnvAssistant",
+  "product_id": "LoRaEnvAssistant",
   "mode": "MQTT",
   "timestamp": "1786116007",
   "msg": {

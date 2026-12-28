@@ -8,20 +8,22 @@
 #include "task.h"
 #include "queue.h"
 #include "App_MQTT.h"
+#include "cJSON.h"
+#include "cJSON_malloc_port.h"
 
 /* 创建一个新任务，需要创建任务句柄,任务句柄与任务函数一一对应。 */
-TaskHandle_t taskWorkStatusLedHdlr;
-TaskHandle_t taskNetworkInitHdlr;
-TaskHandle_t taskMqttPublishHdlr;
-TaskHandle_t taskMqttSubscribeHdlr;
-TaskHandle_t taskLoRaRecvFromNodesHdlr;
+TaskHandle_t task_work_status_led_handler;
+TaskHandle_t task_network_init_handler;
+TaskHandle_t task_mqtt_publish_handler;
+TaskHandle_t task_mqtt_subscribe_handler;
+TaskHandle_t task_lora_receive_nodes_packets_handler;
 
 /* 创建队列句柄 */
-QueueHandle_t queueUsart1IrqHdlr;
-QueueHandle_t queueUsart2IrqHdlr;
-QueueHandle_t queueUsart3IrqHdlr;
+QueueHandle_t queue_usart1_irq_handler;
+QueueHandle_t queue_usart2_irq_handler;
+QueueHandle_t queue_usart3_irq_handler;
 
-QueueHandle_t queueRecvFromNodesHdlr;
+QueueHandle_t queue_recv_packets_handler;
 
 /**
   * @brief  状态指示LED任务
@@ -29,13 +31,13 @@ QueueHandle_t queueRecvFromNodesHdlr;
   * @param  *parameters 任务参数，若没有特定的参数则设置为空指针
   * @retval None
   */
-void taskWorkStatusLed(void *parameters)
+void task_work_status_led(void *parameters)
 {
-    while(1)
+    while (1)
     {
-        pc13LedOn();
+        pc13_led_on();
         vTaskDelay(1000);
-        pc13LedOff();
+        pc13_led_off();
         vTaskDelay(1000);
     }
 }
@@ -46,35 +48,35 @@ void taskWorkStatusLed(void *parameters)
   * @param  *parameters 任务参数，若没有特定的参数则设置为空指针
   * @retval None
   */
-void taskNetworkInit(void *parameters)
+void task_network_init(void *parameters)
 {
-    esp8266Reset();
-    esp8266AtTest();
+    esp8266_reset();
+    esp8266_at_test();
     while (1)
     {
-        if (!esp8266NetModeCheck(STA))
+        if (!esp8266_net_mode_check(STA))
         {
-            trace("Failed to set ESP8266 net mode.\r\n");
+            printf("[ERROR] Failed to set ESP8266 net mode.\r\n");
             continue;
         }
-        trace("ESP8266 net mode has been set successfully.\r\n");
-        if (!esp8266JoinAp(ESP8266_APSSID, ESP8266_APPWD))
+        printf("[INFO] ESP8266 net mode has been set successfully.\r\n");
+        if (!esp8266_join_wifi_ap(ESP8266_APSSID, ESP8266_APPWD))
         {
-            trace("Failed to join Wi-Fi AP.\r\n");
+            printf("[ERROR] Failed to join Wi-Fi AP.\r\n");
             continue;
         }
         else
         {
-            trace("ESP8266 AP has been connected.\r\n");
+            printf("[INFO] ESP8266 AP has been connected.\r\n");
         }
-        if (esp8266MqttInit(ESP8266_ALIYUN_MQTT_USERNAME, ESP8266_ALIYUN_MQTT_PASSWORD, ESP8266_ALIYUN_MQTT_CLIENTID, 
+        if (esp8266_mqtt_init(ESP8266_ALIYUN_MQTT_USERNAME, ESP8266_ALIYUN_MQTT_PASSWORD, ESP8266_ALIYUN_MQTT_CLIENT_ID, 
             ESP8266_ALIYUN_MQTT_IP, ESP8266_ALIYUN_MQTT_PORT, ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC))
         {
-            trace("Aliyun MQTT Init Successfully.\r\n");
+            printf("[INFO] Aliyun MQTT has been initialized.\r\n");
             /* 通知MQTT发布任务 */
-            xTaskNotifyGive(taskMqttPublishHdlr);
-            xTaskNotifyGive(taskMqttSubscribeHdlr);
-            xTaskNotifyGive(taskLoRaRecvFromNodesHdlr);
+            xTaskNotifyGive(task_mqtt_publish_handler);
+            xTaskNotifyGive(task_mqtt_subscribe_handler);
+            // xTaskNotifyGive(task_lora_receive_nodes_packets_handler);
             vTaskDelete(NULL);
         } 
         else
@@ -90,32 +92,85 @@ void taskNetworkInit(void *parameters)
   * @param  *parameters 任务参数，若没有特定的参数则设置为空指针
   * @retval None
   */
-void taskMqttPublish(void *parameters)
+void task_mqtt_publish(void *parameters)
 {
     /* 任务通知接收函数 */
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    char msg[128] = {0};
-    BaseType_t getTemperature = 0L, getHumidity = 0L;
-    uint8_t temperature = 0, humidity = 0;
+    BaseType_t get_temperature = 0L, get_humidity = 0L, get_light_status = 0L, get_fan_status = 0L, get_humidifier_status = 0L;
+    uint8_t temperature = 0, humidity = 0, light_status = 0, fan_status = 0, humidifier_status = 0;
+    char *mqtt_publish_node1_sensors_msg = NULL;
+    char *mqtt_publish_node1_executors_msg = NULL;
+    // char *mqtt_publish_node1_functions_msg = NULL;
+    // char *mqtt_publish_node2_sensors_msg = NULL;
+    // char *mqtt_publish_node2_executors_msg = NULL;
+    // char *mqtt_publish_node2_functions_msg = NULL;
     while (1)
     {
-        getTemperature = xQueueReceive(queueRecvFromNodesHdlr, &temperature, portMAX_DELAY);
-        getHumidity = xQueueReceive(queueRecvFromNodesHdlr, &humidity, portMAX_DELAY);
-        if (getTemperature != NULL && getHumidity != NULL)
+        get_temperature = xQueueReceive(queue_recv_packets_handler, &temperature, portMAX_DELAY);
+        get_humidity = xQueueReceive(queue_recv_packets_handler, &humidity, portMAX_DELAY);
+        get_light_status = xQueueReceive(queue_recv_packets_handler, &light_status, portMAX_DELAY);
+        get_fan_status = xQueueReceive(queue_recv_packets_handler, &fan_status, portMAX_DELAY);
+        get_humidifier_status = xQueueReceive(queue_recv_packets_handler, &humidifier_status, portMAX_DELAY);
+        if (get_temperature != NULL && get_humidity != NULL && get_light_status != NULL && get_fan_status != NULL && get_humidifier_status != NULL)
         {
-            trace("MQTT temperature:%d C, humidity:%d%%\r\n", temperature, humidity);
+            printf("[INFO] MQTT temperature:%d C, humidity:%d%%\r\n", temperature, humidity);
+            printf("[INFO] MQTT lightStatus:%d, fanStatus:%d, humidifierStatus:%d\r\n", light_status, fan_status, humidifier_status);
         }
         else
         {
-            trace("MQTT get temperature and humidity error!\r\n");
+            printf("[ERROR] MQTT get temperature and humidity error!\r\n");
             return;
         }
         vTaskDelay(300);
-        snprintf(msg, sizeof(msg), "{\"node1_info\": {\"temperature\":\"%d\" , \"humidity\":\"%d\" },{ \"led\":\"off\" }}", 
-                                        temperature, humidity);
-        if (mqttPublish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, msg) == pdTRUE)
+        printf("[INFO] Free heap before JSON: %u\r\n", (unsigned)xPortGetFreeHeapSize());
+        printf("[INFO] Minimum ever free heap: %u\r\n", (unsigned)xPortGetMinimumEverFreeHeapSize());
+        mqtt_publish_node1_sensors_msg = mqtt_build_node1_sensors_json(temperature, humidity);
+        mqtt_publish_node1_executors_msg = mqtt_build_node1_executors_json(light_status, fan_status, humidifier_status);
+        // mqtt_publish_node1_functions_msg = mqtt_build_node1_functions_json();
+        // mqtt_publish_node2_sensors_msg = mqtt_build_node2_sensors_json();
+        // mqtt_publish_node2_executors_msg = mqtt_build_node2_executors_json();
+        // mqtt_publish_node2_functions_msg = mqtt_build_node2_functions_json();
+        if (mqtt_publish_node1_sensors_msg != NULL
+            || mqtt_publish_node1_executors_msg != NULL )
+            // || mqtt_publish_node1_functions_msg != NULL) 
         {
-            trace("MQTT Publish Successfully.\r\n");
+            printf("%s\r\n", mqtt_publish_node1_sensors_msg);
+            printf("%s\r\n", mqtt_publish_node1_executors_msg);
+            // printf("%s\r\n", mqtt_publish_node1_functions_msg);
+            cJSON_free(mqtt_publish_node1_sensors_msg);
+            cJSON_free(mqtt_publish_node1_executors_msg);
+            // cJSON_free(mqtt_publish_node1_functions_msg);
+        }
+        // if (mqtt_publish_node2_sensors_msg != NULL || mqtt_publish_node2_executors_msg != NULL || mqtt_publish_node2_functions_msg != NULL) 
+        // {
+        //     printf("%s\r\n", mqtt_publish_node2_sensors_msg);
+        //     printf("%s\r\n", mqtt_publish_node2_executors_msg);
+        //     printf("%s\r\n", mqtt_publish_node2_functions_msg);
+        //     cJSON_free(mqtt_publish_node2_sensors_msg);
+        //     cJSON_free(mqtt_publish_node2_executors_msg);
+        //     cJSON_free(mqtt_publish_node2_functions_msg);
+        // }
+        bool status1_sensors = pdFALSE, status1_executors = pdFALSE;
+        //     , status1_functions = pdFALSE;
+        // bool status2_sensors = pdFALSE, status2_executors = pdFALSE, status2_functions = pdFALSE;
+        status1_sensors = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node1_sensors_msg);
+        vTaskDelay(100);
+        status1_executors = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node1_executors_msg);
+        vTaskDelay(100);
+        // status1_functions = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node1_functions_msg);
+        // vTaskDelay(100);
+        // status2_sensors = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node2_sensors_msg);
+        // vTaskDelay(100);
+        // status2_executors = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node2_executors_msg);
+        // vTaskDelay(100);
+        // status2_functions = mqtt_publish(ESP8266_ALIYUN_MQTT_PUBLISH_TOPIC, mqtt_publish_node2_functions_msg);
+        // vTaskDelay(100);
+        if (status1_sensors == pdTRUE 
+            && status1_executors == pdTRUE)
+            // && status1_functions == pdTRUE)
+            // && status2_sensors == pdTRUE && status2_executors == pdTRUE && status2_functions == pdTRUE)
+        {
+            printf("[INFO] MQTT Publish Successfully.\r\n");
         }
     }
 }
@@ -126,104 +181,107 @@ void taskMqttPublish(void *parameters)
   * @param  *parameters 任务参数，若没有特定的参数则设置为空指针
   * @retval None
   */
-void taskMqttSubscribe(void *parameters)
+void task_mqtt_subscribe(void *parameters)
 {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     while (1)
     {
-        if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_LED_ON)
+        if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_LED_ON)
         {
-            trace("Lights on.\r\n");
+            printf("[INFO] Lights on.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_LED_OFF)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_LED_OFF)
         {
-            trace("Lights off.\r\n");
+            printf("[INFO] Lights off.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_FAN_ON)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_FAN_ON)
         {
-            trace("Fan on.\r\n");
+            printf("[INFO] Fan on.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_FAN_OFF)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_FAN_OFF)
         {
-            trace("Fan off.\r\n");
+            printf("[INFO] Fan off.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_HUMIDIFIER_ON)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_HUMIDIFIER_ON)
         {
-            trace("Humidifier on.\r\n");
+            printf("[INFO] Humidifier on.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_HUMIDIFIER_OFF)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_HUMIDIFIER_OFF)
         {
-            trace("Humidifier off.\r\n");
+            printf("[INFO] Humidifier off.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_AUTOCONTROL_ON)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_AUTOCONTROL_ON)
         {
-            trace("Auto control on.\r\n");
+            printf("[INFO] Auto control on.\r\n");
         }
-        else if (mqttCmdParse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_AUTOCONTROL_OFF)
+        else if (mqtt_cmd_parse(ESP8266_ALIYUN_MQTT_SUBSCRIBE_TOPIC) == MQTT_CMD_AUTOCONTROL_OFF)
         {
-            trace("Auto control off.\r\n");
+            printf("[INFO] Auto control off.\r\n");
         }
         vTaskDelay(1000);
     }
 }
 
-void taskLoRaRecvFromNodes(void *parameters)
+void task_lora_receive_nodes_packets(void *parameters)
 {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    LoRaRecvData_t loRaRecvData = {0};
+    // ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    lora_recv_packets_t lora_recv_packet = {0};
     uint8_t temperature = 0, humidity = 0;
-    bool getNode1OnlineState = false, getNode2OnlineState = false;
+    bool get_node1_online_state = false, get_node2_online_state = false;
     while (1)
     {
-        // receiveFromNodes(&loRaRecvData);
+        receive_nodes_packets(&lora_recv_packet);
         vTaskDelay(300);
-        getNode1OnlineState = loRaRecvData.NodeOnlineState_t.Node1OnlineState;
-        getNode2OnlineState = loRaRecvData.NodeOnlineState_t.Node2OnlineState;
-        if (getNode1OnlineState)
+        get_node1_online_state = lora_recv_packet.node_online_state_t.node1_online_state;
+        get_node2_online_state = lora_recv_packet.node_online_state_t.node2_online_state;
+        if (get_node1_online_state)
         {
-            trace("Node1 is online.\r\n");
+            printf("[INFO] Node1 is online.\r\n");
         } 
         else
         {
-            trace("Node1 is offline.\r\n");
+            printf("[INFO] Node1 is offline.\r\n");
         }
-        if (getNode2OnlineState)
+        if (get_node2_online_state)
         {
-            trace("Node2 is online.\r\n");
+            printf("[INFO] Node2 is online.\r\n");
         } 
         else
         {
-            trace("Node2 is offline.\r\n");
+            printf("[INFO] Node2 is offline.\r\n");
         }
-        temperature = loRaRecvData.SensorData_t.temperature;
-        humidity = loRaRecvData.SensorData_t.humidity;
-        trace("temperature:%d C, humidity:%d%%\r\n", loRaRecvData.SensorData_t.temperature, loRaRecvData.SensorData_t.humidity);
-        switch (loRaRecvData.ExecutorData_t.lightStatus)
+        temperature = lora_recv_packet.sensor_packet_t.temperature;
+        humidity = lora_recv_packet.sensor_packet_t.humidity;
+        printf("[INFO] temperature:%d C, humidity:%d%%\r\n", lora_recv_packet.sensor_packet_t.temperature, lora_recv_packet.sensor_packet_t.humidity);
+        switch (lora_recv_packet.executor_packet_t.light_status)
         {
             case 0:
-                trace("lightStatus:off\r");
+                printf("[INFO] lightStatus:off\r");
                 break;
             case 1:
-                trace("lightStatus:on\r");
+                printf("[INFO] lightStatus:on\r");
                 break;
             default:
-                trace("lightStatus:unknown\r");
+                printf("[ERROR] lightStatus:unknown\r");
                 break;
         }
-        switch (loRaRecvData.ExecutorData_t.fanStatus)
+        switch (lora_recv_packet.executor_packet_t.fan_status)
         {
             case 0:
-                trace("fanStatus:off\r\n");
+                printf("[INFO] fanStatus:off\r\n");
                 break;
             case 1:
-                trace("fanStatus:on\r\n");
+                printf("[INFO] fanStatus:on\r\n");
                 break;
             default:
-                trace("fanStatus:unknown\r\n");
+                printf("[ERROR] fanStatus:unknown\r\n");
                 break;
         }
-        xQueueSend(queueRecvFromNodesHdlr, &temperature, portMAX_DELAY);
-        xQueueSend(queueRecvFromNodesHdlr, &humidity, portMAX_DELAY);
+        xQueueSend(queue_recv_packets_handler, &temperature, portMAX_DELAY);
+        xQueueSend(queue_recv_packets_handler, &humidity, portMAX_DELAY);
+        xQueueSend(queue_recv_packets_handler, &lora_recv_packet.executor_packet_t.light_status, portMAX_DELAY);
+        xQueueSend(queue_recv_packets_handler, &lora_recv_packet.executor_packet_t.fan_status, portMAX_DELAY);
+        xQueueSend(queue_recv_packets_handler, &lora_recv_packet.executor_packet_t.humidifier_status, portMAX_DELAY);
     }
 }
 
@@ -233,43 +291,43 @@ void taskLoRaRecvFromNodes(void *parameters)
   * @param  None
   * @retval None
   */
-void createTasksList(void)
+void create_tasks(void)
 {
     xTaskCreate(
-               (TaskFunction_t        ) taskWorkStatusLed,
+               (TaskFunction_t        ) task_work_status_led,
                (char *                ) "TaskName_StateLed", 
                (configSTACK_DEPTH_TYPE) 128,
                (void *                ) NULL, 
                (UBaseType_t           ) 2,
-               (TaskHandle_t *        ) &taskWorkStatusLedHdlr);
+               (TaskHandle_t *        ) &task_work_status_led_handler);
     xTaskCreate(
-               (TaskFunction_t        ) taskNetworkInit,
-               (char *                ) "TaskName_WifiInitMQTTProtocol", 
+               (TaskFunction_t        ) task_network_init,
+               (char *                ) "TaskName_WifiInitMQTT", 
                (configSTACK_DEPTH_TYPE) 1024,
                (void *                ) NULL,
                (UBaseType_t           ) 2,
-               (TaskHandle_t *        ) &taskNetworkInitHdlr);
+               (TaskHandle_t *        ) &task_network_init_handler);
     xTaskCreate(
-               (TaskFunction_t        ) taskMqttPublish,
-               (char *                ) "TaskName_MqttPublishTest", 
-               (configSTACK_DEPTH_TYPE) 1024,
+               (TaskFunction_t        ) task_mqtt_publish,
+               (char *                ) "TaskName_mqtt_publish", 
+               (configSTACK_DEPTH_TYPE) 512,
                (void *                ) NULL,
                (UBaseType_t           ) 2,
-               (TaskHandle_t *        ) &taskMqttPublishHdlr);
+               (TaskHandle_t *        ) &task_mqtt_publish_handler);
     xTaskCreate(
-               (TaskFunction_t        ) taskMqttSubscribe,
+               (TaskFunction_t        ) task_mqtt_subscribe,
                (char *                ) "TaskName_MqttSubscribe", 
                (configSTACK_DEPTH_TYPE) 512,
                (void *                ) NULL,
                (UBaseType_t           ) 2,
-               (TaskHandle_t *        ) &taskMqttSubscribeHdlr);
-//    xTaskCreate(
-//               (TaskFunction_t        ) taskLoRaRecvFromNodes,
-//               (char *                ) "TaskName_LoRaReceiveFromNodes", 
-//               (configSTACK_DEPTH_TYPE) 1024,
-//               (void *                ) NULL,
-//               (UBaseType_t           ) 2,
-//               (TaskHandle_t *        ) &taskLoRaRecvFromNodesHdlr);
+               (TaskHandle_t *        ) &task_mqtt_subscribe_handler);
+    xTaskCreate(
+               (TaskFunction_t        ) task_lora_receive_nodes_packets,
+               (char *                ) "TaskName_LoRa_Receive_Nodes_Packets", 
+               (configSTACK_DEPTH_TYPE) 512,
+               (void *                ) NULL,
+               (UBaseType_t           ) 2,
+               (TaskHandle_t *        ) &task_lora_receive_nodes_packets_handler);
 }
 
 /**
@@ -278,26 +336,26 @@ void createTasksList(void)
   * @param  None
   * @retval None
   */
-void createQueuesList(void)
+void create_queues(void)
 {
 #if (ENABLE_FREERTOS_API_QUEUE_USART1_IRQ == 1)
-    queueUsart1IrqHdlr = xQueueCreate(
-                                      (UBaseType_t) 64,
-                                      (UBaseType_t) sizeof(uint8_t *));
+    queue_usart1_irq_handler = xQueueCreate(
+                                           (UBaseType_t) 64,
+                                           (UBaseType_t) sizeof(uint8_t *));
 #endif
 #if (ENABLE_FREERTOS_API_QUEUE_USART2_IRQ == 1)
-    queueUsart2IrqHdlr = xQueueCreate(
-                                      (UBaseType_t) 1024,
-                                      (UBaseType_t) sizeof(uint8_t *));
+    queue_usart2_irq_handler = xQueueCreate(
+                                           (UBaseType_t) 1024,
+                                           (UBaseType_t) sizeof(uint8_t *));
 #endif
 #if (ENABLE_FREERTOS_API_QUEUE_USART3_IRQ == 1)
-    queueUsart3IrqHdlr = xQueueCreate(
-                                      (UBaseType_t) 64,
-                                      (UBaseType_t) sizeof(uint8_t *));
+    queue_usart3_irq_handler = xQueueCreate(
+                                           (UBaseType_t) 64,
+                                           (UBaseType_t) sizeof(uint8_t *));
 #endif
-    queueRecvFromNodesHdlr = xQueueCreate(
-                                      (UBaseType_t) 64,
-                                      (UBaseType_t) sizeof(uint8_t));
+    queue_recv_packets_handler = xQueueCreate(
+                                             (UBaseType_t) 64,
+                                             (UBaseType_t) sizeof(uint8_t));
 }
 
 /**
@@ -306,7 +364,7 @@ void createQueuesList(void)
   * @param  None
   * @retval None
   */
-void createSemaphoresList(void)
+void create_semaphores(void)
 {
     
 }
@@ -319,14 +377,15 @@ void createSemaphoresList(void)
   */
 int main(void)
 {
-    // usartInit(USART1, 115200);
-    usartInit(USART2, 115200);
-    usartInit(USART3, 115200);
-    delayInit();
-    pc13LedInit();
-    esp8266GpioConfig();
-    createTasksList();
-    createQueuesList();
-    createSemaphoresList();
+    usart_init(USART1, 115200);
+    usart_init(USART2, 115200);
+    usart_init(USART3, 115200);
+    delay_init();
+    pc13_led_init();
+    esp8266_gpio_init();
+    cjson_use_freertos_heap();      // 启动调度器、创建任务前设置
+    create_tasks();
+    create_queues();
+    create_semaphores();
     vTaskStartScheduler();
 }

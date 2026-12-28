@@ -8,12 +8,12 @@
  * @param  None
  * @retval None
  */
-void delayInit(void)
+void delay_init(void)
 {
-    uint8_t systemClock;
+    uint8_t system_clock;
     SysTick_CLKSourceConfig(SysTick_CLKSource_HCLK_Div8);
-    facInit.facUs = systemClock / 8;
-    facInit.facMs = (uint16_t)facInit.facUs * 1000;
+    fac_init.fac_us = system_clock / 8;
+    fac_init.fac_ms = (uint16_t)fac_init.fac_us * 1000;
 }
 
 /**
@@ -22,18 +22,19 @@ void delayInit(void)
   * @param  us: 延时的微秒数
   * @retval None
   */
-void delayUs(uint32_t us)
+void delay_us(uint32_t us)
 {
-    uint32_t temp;	    	 
-    SysTick->LOAD = us * facInit.facUs;                                 // 时间加载
+    uint32_t temp;
+    SysTick->LOAD = us * fac_init.fac_us;                               // 时间加载
     SysTick->VAL = 0x00;                                                // 清空计数器
-    SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;                           // 开始倒数	  
+    SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;                           // 开始倒数
     do
     {
         temp = SysTick->CTRL;
-    } while((temp & 0x01) && !(temp & (1 << 16)));                      // 等待时间到达   
+    } 
+    while((temp & 0x01) && !(temp & (1 << 16)));                        // 等待时间到达
     SysTick->CTRL &= ~SysTick_CTRL_ENABLE_Msk;                          // 关闭计数器
-    SysTick->VAL = 0x00;                                                // 清空计数器	 	
+    SysTick->VAL = 0x00;                                                // 清空计数器
 }
 
 /**
@@ -44,7 +45,7 @@ void delayUs(uint32_t us)
   * @param  None
   * @retval None
   */
-void delayMs(uint16_t ms)
+void delay_ms(uint16_t ms)
 {
     uint32_t temp;
     while (ms)
@@ -52,16 +53,17 @@ void delayMs(uint16_t ms)
         uint16_t current = (ms > 1000) ? 1000 : ms;
         ms -= current;
 
-        SysTick->LOAD = (uint32_t)current * facInit.facMs;
+        SysTick->LOAD = (uint32_t)current * fac_init.fac_ms;
         SysTick->VAL = 0x00;
         SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
         do
         {
             temp = SysTick->CTRL;
-        } while ((temp & 0x01) && !(temp & (1 << 16)));
+        } 
+        while ((temp & 0x01) && !(temp & (1 << 16)));
         SysTick->CTRL &= ~SysTick_CTRL_ENABLE_Msk;
         SysTick->VAL = 0x00;
-    }   
+    }
 }
 
 #elif USE_DWT
@@ -72,11 +74,11 @@ void delayMs(uint16_t ms)
   * @param  None
   * @retval None
   */
-void delayInit(void)
+void delay_init(void)
 {
     DEMCR |= (uint32_t)TRCENA;                                          // 使能DWT外设
     DWT_CYCCNT = (uint32_t)0u;                                          // CYCCNT计数器清零
-    DWT_CTRL |= (uint32_t)DWT_CTRL_CYCCNTENA;                           // 使能CYCCNT计数器    
+    DWT_CTRL |= (uint32_t)DWT_CTRL_CYCCNTENA;                           // 使能CYCCNT计数器
 }
 
 /**
@@ -85,35 +87,35 @@ void delayInit(void)
   * @param  us: 延时的微秒数
   * @retval None
   */
-void delayUs(uint32_t us)
+void delay_us(uint32_t us)
 {
-    if(us > 10000) us = 10000;
-    uint32_t ticksStart, ticksEnd, ticksDelay;
-    ticksStart = DWT_CYCCNT;
-    ticksDelay = (us * (SystemCoreClock / (1000000)));                  // 将微秒数换算成滴答数
-    ticksEnd = ticksStart + ticksDelay;
-    /* 当ticksEnd没有溢出时 */
-    if (ticksEnd >= ticksStart)                            
+    if (us > 10000) us = 10000;
+    uint32_t ticks_start, ticks_end, ticks_delay;
+    ticks_start = DWT_CYCCNT;
+    ticks_delay = (us * (SystemCoreClock / (1000000)));                 // 将微秒数换算成滴答数
+    ticks_end = ticks_start + ticks_delay;
+    /* 当ticks_end没有溢出时 */
+    if (ticks_end >= ticks_start)
     {
-        if(DWT_CYCCNT > ticksStart)                                     // DWT_CYCCNT在上述计算的这段时间中没有溢出               
+        if (DWT_CYCCNT > ticks_start)                                   // DWT_CYCCNT在上述计算的这段时间中没有溢出
         {
-            while(DWT_CYCCNT < ticksEnd);
+            while (DWT_CYCCNT < ticks_end);
         }
         /* DWT_CYCCNT溢出时 */
-        else                                                    
+        else
         {
             return;                                                     // 已经超时，直接退出
         }
     }
-    /* 当ticksEnd溢出时 */
-    else                                                        
+    /* 当ticks_end溢出时 */
+    else
     {
         /* DWT_CYCCNT在上述计算的这段时间中没有溢出时 */
-        if(DWT_CYCCNT > ticksStart)                           
+        if (DWT_CYCCNT > ticks_start)
         {
-            while(DWT_CYCCNT > ticksEnd);                               // 等待DWT_CYCCNT溢出
+            while (DWT_CYCCNT > ticks_end);                             // 等待DWT_CYCCNT溢出
         }
-        while(DWT_CYCCNT < ticksEnd);                                   // 等待溢出后的DWT_CYCCNT到达ticksEnd
+        while (DWT_CYCCNT < ticks_end);                                 // 等待溢出后的DWT_CYCCNT到达ticks_end
     }
 }
 
@@ -123,11 +125,11 @@ void delayUs(uint32_t us)
   * @param  ms: 延时的毫秒数
   * @retval None
   */
-void delayMs(uint16_t ms)
+void delay_ms(uint16_t ms)
 {
-    for(uint16_t i = 0; i < ms; i++)
+    for (uint16_t i = 0; i < ms; i++)
     {
-        delayUs(1000);
+        delay_us(1000);
     }
 }
 

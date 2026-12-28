@@ -6,12 +6,12 @@
   * @param  None
   * @retval None
   */
-void pc13LedInit(void)
+void pc13_led_init(void)
 {
     RCC_APB2PeriphClockCmd(LED_PC13_GPIO_CLOCK, ENABLE);
     GPIO_InitTypeDef GPIO_InitStructure;
     GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
-    GPIO_InitStructure.GPIO_Pin = LED_PC13_GPIO_PIN;                //PC13
+    GPIO_InitStructure.GPIO_Pin = LED_PC13_GPIO_PIN;                // PC13
     GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
     GPIO_Init(LED_PC13_GPIO_PORT, &GPIO_InitStructure);
 
@@ -24,12 +24,12 @@ void pc13LedInit(void)
   * @param  None
   * @retval None
   */
-void pc13LedOn(void)
+void pc13_led_on(void)
 {
     GPIO_ResetBits(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN);
 }
 
-void pc13LedOff(void)
+void pc13_led_off(void)
 {
     GPIO_SetBits(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN);
 }
@@ -42,9 +42,9 @@ void pc13LedOff(void)
  */
 void pc13LedTurn(void)
 {
-    if(GPIO_ReadOutputDataBit(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN) == 0)  //如果PA0的输出寄存器为0
+    if(GPIO_ReadOutputDataBit(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN) == 0)  // 如果PC13的输出寄存器为0
     {
-        GPIO_SetBits(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN);                //将PA0置1
+        GPIO_SetBits(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN);                // 将PC13置1
     } else
     {
         GPIO_ResetBits(LED_PC13_GPIO_PORT, LED_PC13_GPIO_PIN);

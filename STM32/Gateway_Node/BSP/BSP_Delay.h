@@ -1,5 +1,5 @@
 #ifndef __DELAY_H__
-#define __DELAY_H__                            
+#define __DELAY_H__
 
 #include "stm32f10x_conf.h"
 #include "stm32f10x.h"
@@ -10,7 +10,7 @@
 /* 0xE000EDFC DEMCR RW Debug Exception and Monitor Control Register. */
 #define DEMCR                     (*(__IO uint32_t *)0xE000EDFC)
 #define TRCENA                    (0x01 << 24)                          // DEMCR的DWT使能位
-#define DBGMCU_CR                *(__IO uint32_t *)0xE0042004           // MCU调试模块控制寄存器，详细内容参考《stm32中文参考手册》调试支持（DBG）章节，747页
+#define DBGMCU_CR                 *(__IO uint32_t *)0xE0042004          // MCU调试模块控制寄存器，详细内容参考《stm32中文参考手册》调试支持（DBG）章节，747页
 
 /* 0xE0001000 DWT_CTRL RW The Debug Watchpoint and Trace (DWT) unit */ 
 #define DWT_CTRL                  (*(__IO uint32_t *)0xE0001000)
@@ -23,18 +23,18 @@
 
 typedef struct 
 {
-    uint8_t facUs;
-    int16_t facMs;
-} FacInit_t;
+    uint8_t fac_us;
+    int16_t fac_ms;
+} fac_init_t;
 
-static FacInit_t facInit = 
+static fac_init_t fac_init = 
 {
-    .facUs = 0,
-    .facMs = 0
+    .fac_us = 0,
+    .fac_ms = 0
 };
 
-void delayInit(void);
-void delayUs(uint32_t us);
-void delayMs(uint16_t ms);
+void delay_init(void);
+void delay_us(uint32_t us);
+void delay_ms(uint16_t ms);
 
 #endif
